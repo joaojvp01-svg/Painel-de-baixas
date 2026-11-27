@@ -1,7 +1,7 @@
 # Painel de Baixas & Entregas
 
 Dashboard de logística (React + Vite). Duas telas:
-- `/` — painel gerencial completo (upload da planilha, KPIs, comparativos, financeiro)
+- `/` — painel gerencial completo (upload dos relatórios, KPIs, comparativos)
 - `/parceiro/:slug` — tela individual de cada transportadora (gerada automaticamente a partir do nome dela)
 
 ## Como os dados são compartilhados
@@ -61,12 +61,28 @@ dados não ficam salvos entre uma visita e outra.**
 Pronto — a partir daí, todo upload feito no painel gerencial fica visível para qualquer pessoa que
 acessar o link, seja o painel gerencial ou a tela de um parceiro específico.
 
-### Limite de tamanho dos dados
+## Atualizando os dados (sem planilha)
 
-O plano gratuito da Upstash tem um limite de tamanho por requisição (na casa de algumas centenas
-de KB). Para o volume de notas que vimos até agora isso não é problema, mas se a planilha crescer
-muito (dezenas de milhares de notas pendentes de uma vez), pode ser necessário reduzir os campos
-salvos por nota ou passar para um plano pago. Se isso acontecer, me avise.
+O botão **Atualizar dados** (canto superior direito do painel gerencial) abre a tela de atualização:
+
+1. **Relatórios de baixas** — envie os arquivos `Baixas MM.AA.xlsx` (aba HBMDM), os mesmos que iam
+   para a pasta da rede. Pode selecionar vários de uma vez. Enviar um arquivo com o **mesmo nome**
+   substitui a versão anterior (igual a sobrescrever na pasta).
+2. **Relatório de veículos** — qualquer planilha com as colunas `Placa` e `Transportadora`
+   (e, se tiver, `Motorista`). Substitui o cadastro e recalcula todas as notas.
+
+O site repete a lógica do Power Query da planilha Controle_de_Baixas: uma linha por NF (se houver
+linha com entrega realizada, vale ela), cálculo de Dias até a entrega, Dias em Aberto, Mês da Rota,
+SLA, Prazo de Entrega e transportadora pela placa.
+
+- **Primeira vez:** envie todos os relatórios mensais da pasta de uma vez, depois o de veículos.
+- **Dia a dia:** envie só o relatório do mês que foi atualizado.
+- **Recalcular painel:** atualiza os dias em aberto para a data de hoje sem enviar arquivo.
+- **Baixar base consolidada (.xlsx):** gera o equivalente à aba "Status Atual" + "Veiculos".
+- A lixeira ao lado de cada relatório remove aquele arquivo da base (dá para reenviar depois).
+
+Os relatórios ficam guardados compactados no Upstash (~300 KB por mês), em chaves
+`logistics-dashboard:baixas-file:*`, `baixas-files`, `baixas-veiculos` e `baixas-summary`.
 
 ## Atualizações futuras
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import * as XLSX from "xlsx";
 import { storage } from "../lib/storage";
 import { slugifyCarrier, buildPartnerPath } from "../lib/slug";
+import UpdatePanel from "../components/UpdatePanel";
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, LabelList,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
@@ -1311,7 +1312,7 @@ export default function LogisticsDashboardGerencial() {
   const [error, setError] = useState(null);
   const [status, setStatus] = useState("");
   const [activeTab, setActiveTab] = useState("resumo");
-  const fileInputRef = useRef(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const loadStored = useCallback(async () => {
     setLoading(true);
@@ -1326,86 +1327,6 @@ export default function LogisticsDashboardGerencial() {
   }, []);
 
   useEffect(() => { loadStored(); }, [loadStored]);
-
-  const handleFile = async (file) => {
-    if (!file) return;
-    setProcessing(true);
-    setError(null);
-    setStatus("Lendo arquivo...");
-    try {
-      const buf = await file.arrayBuffer();
-
-      // Localiza a aba "Status Atual" de forma tolerante a maiúsculas/espaços,
-      // já que planilhas exportadas em semanas diferentes podem variar sutilmente.
-      const namesOnly = XLSX.read(buf, { type: "array", bookSheets: true });
-      const targetName = (namesOnly.SheetNames || []).find(
-        (n) => n.trim().toLowerCase() === "status atual"
-      );
-      if (!targetName) {
-        throw new Error(
-          `Aba "Status Atual" não encontrada. Abas disponíveis: ${(namesOnly.SheetNames || []).join(", ")}`
-        );
-      }
-
-      // Aba "Veículos" — usada para cruzar Placa -> Motorista (fonte mais confiável
-      // do que a coluna "Nome do Entregador" da aba de notas). Opcional: se não
-      // existir, segue sem ela.
-      const veiculosName = (namesOnly.SheetNames || []).find(
-        (n) => normalizeSheetName(n) === "veiculos"
-      );
-
-      setStatus("Processando planilha (Status Atual)...");
-      const sheetsToRead = veiculosName ? [targetName, veiculosName] : [targetName];
-      const wb = XLSX.read(buf, { type: "array", sheets: sheetsToRead, cellDates: true });
-      const ws = wb.Sheets[targetName];
-      if (!ws) throw new Error('Não foi possível ler a aba "Status Atual".');
-      const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
-      if (!rows.length) throw new Error("Nenhum dado encontrado na aba Status Atual.");
-
-      let placaMotoristaMap = null;
-      if (veiculosName && wb.Sheets[veiculosName]) {
-        const veiculoRows = XLSX.utils.sheet_to_json(wb.Sheets[veiculosName], { defval: null });
-        placaMotoristaMap = {};
-        for (const v of veiculoRows) {
-          const placaKey = normalizePlaca(v["Placa"]);
-          const motoristaNome = (v["Motorista"] || "").toString().trim();
-          if (placaKey && motoristaNome) placaMotoristaMap[placaKey] = motoristaNome;
-        }
-      }
-
-      setStatus("Calculando indicadores...");
-      const newSummary = buildSummary(rows, placaMotoristaMap);
-
-      setStatus("Salvando (alimenta também o painel do parceiro)...");
-      const saveResult = await storage.set(STORAGE_KEY, JSON.stringify(newSummary));
-      if (!saveResult) {
-        throw new Error("O salvamento não foi confirmado pelo servidor. Os dados NÃO foram atualizados — tente novamente.");
-      }
-
-      // Confere que o que foi lido de volta bate com o que acabamos de gravar.
-      setStatus("Confirmando gravação...");
-      const verify = await storage.get(STORAGE_KEY);
-      const verifiedSummary = verify && verify.value ? JSON.parse(verify.value) : null;
-      if (!verifiedSummary || verifiedSummary.generatedAt !== newSummary.generatedAt) {
-        throw new Error("A gravação não pôde ser confirmada. Recarregue a página e tente novamente.");
-      }
-
-      setSummary(verifiedSummary);
-      setStatus(`Atualizado com sucesso — ${fmtInt(rows.length)} notas processadas.`);
-      setTimeout(() => setStatus(""), 4000);
-    } catch (e) {
-      console.error(e);
-      setError(e.message || "Erro ao processar o arquivo.");
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  const onFileChange = (e) => {
-    const file = e.target.files?.[0];
-    handleFile(file);
-    e.target.value = "";
-  };
 
   const lastUpdated = summary?.generatedAt
     ? new Date(summary.generatedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
@@ -1445,13 +1366,12 @@ export default function LogisticsDashboardGerencial() {
           }}>
             <RefreshCw size={14} /> Recarregar
           </button>
-          <input ref={fileInputRef} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={onFileChange} />
-          <button onClick={() => fileInputRef.current?.click()} disabled={processing} style={{
+          <button onClick={() => setPanelOpen(true)} disabled={processing} style={{
             display: "flex", alignItems: "center", gap: 7, background: processing ? COLORS.orangeDim : COLORS.orange,
             color: "#fff", border: "none", borderRadius: 8, padding: "9px 16px", fontSize: 13, fontWeight: 700, cursor: processing ? "default" : "pointer",
           }}>
             {processing ? <Loader2 size={15} className="spin" /> : (summary ? <Upload size={15} /> : <Upload size={15} />)}
-            {summary ? "Carregar nova versão" : "Carregar planilha"}
+            Atualizar dados
           </button>
         </div>
       </div>
@@ -1474,11 +1394,11 @@ export default function LogisticsDashboardGerencial() {
           <Info size={26} color={COLORS.orange} />
           <div style={{ fontSize: 15, fontWeight: 600, color: COLORS.text }}>Nenhum dado carregado ainda</div>
           <div style={{ fontSize: 13, textAlign: "center", maxWidth: 440, color: COLORS.textFaint }}>
-            Carregue a planilha (aba "Status Atual"). Isso alimenta este painel gerencial e também
-            o painel do parceiro automaticamente.
+            Envie os relatórios de baixas (Baixas MM.AA.xlsx) e o relatório de veículos. Isso alimenta
+            este painel gerencial e também o painel do parceiro automaticamente.
           </div>
-          <button onClick={() => fileInputRef.current?.click()} style={{ display: "flex", alignItems: "center", gap: 7, background: COLORS.orange, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-            <Upload size={15} /> Selecionar planilha (.xlsx)
+          <button onClick={() => setPanelOpen(true)} style={{ display: "flex", alignItems: "center", gap: 7, background: COLORS.orange, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+            <Upload size={15} /> Enviar relatórios
           </button>
         </div>
       )}
@@ -1497,6 +1417,14 @@ export default function LogisticsDashboardGerencial() {
           </div>
         </>
       )}
+
+      <UpdatePanel
+        open={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        summary={summary}
+        buildSummary={buildSummary}
+        onUpdated={(s) => setSummary(s)}
+      />
 
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

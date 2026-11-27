@@ -38,11 +38,21 @@ export const storage = {
         console.error("storage.set falhou:", body.error || res.status);
         return null;
       }
-      const data = await res.json();
-      return { key, value: data.value };
+      await res.json().catch(() => ({}));
+      return { key, value };
     } catch (e) {
       console.error("storage.set falhou:", e);
       return null;
+    }
+  },
+
+  async del(key) {
+    try {
+      const res = await fetch(`/api/data?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+      return res.ok;
+    } catch (e) {
+      console.error("storage.del falhou:", e);
+      return false;
     }
   },
 };

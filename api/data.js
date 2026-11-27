@@ -60,7 +60,18 @@ export default async function handler(req, res) {
       const data = await r.json();
       if (data.result !== "OK") throw new Error("Upstash não confirmou a gravação.");
 
-      res.status(200).json({ key, value });
+      // Não devolve o conteúdo gravado (os relatórios podem ser grandes) — só confirma.
+      res.status(200).json({ key, ok: true, size: value.length });
+      return;
+    }
+
+    if (req.method === "DELETE") {
+      const r = await fetch(`${UPSTASH_REDIS_REST_URL}/del/${encodeURIComponent(redisKey)}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}` },
+      });
+      if (!r.ok) throw new Error(`Upstash respondeu ${r.status}`);
+      res.status(200).json({ key, ok: true });
       return;
     }
 
