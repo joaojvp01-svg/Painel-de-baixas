@@ -8,11 +8,12 @@ import {
 } from "../lib/baseStore";
 
 const C = {
-  bg: "#f4f5f7", panel: "#ffffff", panelAlt: "#fafafa", border: "#e6e8ec", borderLight: "#d8dbe2",
-  text: "#1f2430", textDim: "#667085", textFaint: "#98a2b3",
-  orange: "#FF6901", orangeDim: "#ffe4cc", orangeSoft: "#fff2e8", navy: "#2b3a55",
-  green: "#16a34a", greenSoft: "#e8f7ee", teal: "#0d9488", amber: "#d97706", amberSoft: "#fff7e6", red: "#dc2626", redSoft: "#fee2e2",
+  bg: "#F4F2EC", panel: "#ffffff", panelAlt: "#FAF8F4", border: "#E3DED6", borderLight: "#D4CFC9",
+  text: "#1C1A18", textDim: "#5E5853", textFaint: "#7A726B",
+  orange: "#EC6F01", orangeDim: "#F7C8A0", orangeSoft: "#FFF1E3", navy: "#003563", black: "#010101",
+  green: "#1F7A4D", greenSoft: "#E8F3EC", teal: "#2F6F73", amber: "#C77A0A", amberSoft: "#FFF6E6", red: "#C62828", redSoft: "#FDECEC",
 };
+const FONT_TITLE = "Sora, Roboto, 'Segoe UI', sans-serif";
 
 const fmtInt = (n) => (n ?? 0).toLocaleString("pt-BR");
 const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -55,13 +56,13 @@ function DropZone({ multiple, disabled, onFiles, title, hint }) {
 
 function Card({ step, icon: Icon, title, subtitle, children }) {
   return (
-    <div style={{ background: C.panel, border: `1px solid ${C.border}`, borderRadius: 12, padding: 18, display: "flex", flexDirection: "column", gap: 14, flex: "1 1 400px", minWidth: 0 }}>
+    <div style={{ background: C.panel, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, flex: "1 1 400px", minWidth: 0 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
         <div style={{ width: 32, height: 32, borderRadius: 8, background: C.orangeSoft, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <Icon size={17} color={C.orange} />
         </div>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}><span style={{ color: C.orange }}>{step}</span> · {title}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.text, fontFamily: FONT_TITLE }}><span style={{ color: C.orange }}>{step}</span> · {title}</div>
           <div style={{ fontSize: 11.5, color: C.textFaint, marginTop: 2 }}>{subtitle}</div>
         </div>
       </div>
@@ -152,15 +153,15 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(16,24,40,0.45)", zIndex: 50, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "32px 16px", overflowY: "auto" }}
       onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div style={{ background: C.bg, borderRadius: 14, width: "100%", maxWidth: 1040, boxShadow: "0 20px 50px rgba(16,24,40,0.25)", overflow: "hidden" }}>
-        <div style={{ background: C.panel, borderBottom: `1px solid ${C.border}`, padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+      <div style={{ background: C.bg, borderRadius: 18, width: "100%", maxWidth: 1040, boxShadow: "0 20px 50px rgba(16,24,40,0.25)", overflow: "hidden" }}>
+        <div style={{ background: `linear-gradient(110deg, #B5480D 0%, #51240D 62%, ${C.black} 100%)`, padding: "18px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 17, fontWeight: 700, color: C.text }}>Atualizar dados do painel</div>
-            <div style={{ fontSize: 12, color: C.textFaint, marginTop: 3 }}>
+            <div style={{ fontSize: 19, fontWeight: 700, color: "#fff", fontFamily: FONT_TITLE, letterSpacing: "-0.01em" }}>Atualizar dados do painel</div>
+            <div style={{ fontSize: 12.5, color: "#EBEBE3", marginTop: 4 }}>
               Envie aqui os relatórios que antes iam para a pasta da rede. O painel e o portal dos parceiros são recalculados na hora — sem planilha.
             </div>
           </div>
-          <button onClick={onClose} disabled={busy} title="Fechar" style={{ background: "transparent", border: "none", cursor: busy ? "default" : "pointer", color: C.textDim, padding: 4 }}>
+          <button onClick={onClose} disabled={busy} title="Fechar" aria-label="Fechar" style={{ background: "transparent", border: "none", cursor: busy ? "default" : "pointer", color: "#EBEBE3", padding: 4 }}>
             <X size={20} />
           </button>
         </div>
@@ -211,7 +212,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
                         <tr key={f.id}>
                           <td style={{ ...td, fontWeight: 600 }}>{f.name}</td>
                           <td style={{ ...td, color: C.textDim }}>{fmtNaiveDay(f.minRota)} – {fmtNaiveDay(f.maxRota)}</td>
-                          <td style={{ ...td, textAlign: "right", fontFamily: "ui-monospace, monospace" }}>{fmtInt(f.rows)}</td>
+                          <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{fmtInt(f.rows)}</td>
                           <td style={{ ...td, color: C.textDim }}>{fmtDateTime(f.uploadedAt)}</td>
                           <td style={{ ...td, textAlign: "right" }}>
                             <button onClick={() => onRemove(f)} disabled={busy} title="Remover da base" style={{ background: "transparent", border: "none", cursor: busy ? "default" : "pointer", color: C.textFaint, padding: 2 }}>
@@ -252,7 +253,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
                     <div style={{ fontSize: 11.5, color: C.textFaint, marginBottom: 6 }}>{fmtInt(semTranspTotal)} notas aparecem como "Não informado". Inclua estas placas no relatório de veículos:</div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                       {semTransp.slice(0, 12).map((p) => (
-                        <span key={p.placa} style={{ fontSize: 11.5, background: C.orangeSoft, color: "#9a3412", border: `1px solid ${C.orangeDim}`, borderRadius: 6, padding: "3px 8px", fontFamily: "ui-monospace, monospace" }}>
+                        <span key={p.placa} style={{ fontSize: 11.5, background: C.orangeSoft, color: "#7A3200", border: `1px solid ${C.orangeDim}`, borderRadius: 999, padding: "3px 10px", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
                           {p.placa} <span style={{ color: C.textFaint }}>· {fmtInt(p.notas)}</span>
                         </span>
                       ))}
@@ -285,7 +286,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
 function btn(disabled) {
   return {
     display: "flex", alignItems: "center", gap: 6, background: C.panel, border: `1px solid ${C.borderLight}`,
-    color: C.textDim, borderRadius: 8, padding: "9px 12px", fontSize: 12.5, fontWeight: 600,
+    color: C.textDim, borderRadius: 999, padding: "10px 16px", fontSize: 12.5, fontWeight: 600,
     cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1,
   };
 }
