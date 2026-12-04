@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { storage } from "../lib/storage";
 import { slugifyCarrier, buildPartnerPath } from "../lib/slug";
 import UpdatePanel from "../components/UpdatePanel";
+import { exportStatusAtual } from "../lib/baseStore";
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, LabelList,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
@@ -10,7 +11,7 @@ import {
 import {
   Upload, TruckIcon, PackageCheck, PackageX, RotateCcw, Undo2, DollarSign,
   RefreshCw, Loader2, CheckCircle2, ChevronRight, Info, TrendingUp, Trophy,
-  Wallet, LayoutGrid, Filter, Clock, AlertTriangle, Download, Share2, Copy, Check, ExternalLink, FileText
+  Wallet, LayoutGrid, Filter, Clock, AlertTriangle, Download, Share2, Copy, Check, ExternalLink, FileText, FileSpreadsheet
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -1338,6 +1339,21 @@ export default function LogisticsDashboardGerencial() {
   const [status, setStatus] = useState("");
   const [activeTab, setActiveTab] = useState("resumo");
   const [panelOpen, setPanelOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState(null);
+
+  const handleExportPlanilha = async () => {
+    setExporting(true); setExportMsg(null);
+    try {
+      const out = await exportStatusAtual({});
+      setExportMsg({ ok: true, text: `${out.fileName} baixada · ${fmtInt(out.rows)} notas` });
+    } catch (e) {
+      console.error(e);
+      setExportMsg({ ok: false, text: e.message || "Não foi possível gerar a planilha." });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const loadStored = useCallback(async () => {
     setLoading(true);
@@ -1361,19 +1377,21 @@ export default function LogisticsDashboardGerencial() {
     <div style={{ minHeight: "100%", background: COLORS.bg, color: COLORS.text, fontFamily: FONT_BODY }}>
       <header style={{ background: COLORS.black, color: "#fff" }}>
         <div style={{ maxWidth: 1440, margin: "0 auto", padding: "16px 28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            <img src={LOGO_DATA_URI} alt="PremieRpet" style={{ height: 30, width: "auto", objectFit: "contain", alignSelf: "flex-start" }} />
-            <div style={{ fontSize: 9, letterSpacing: "0.18em", color: COLORS.borderLight }}>TEMPO DE NUTRIR DE VERDADE.</div>
-          </div>
+          <img src="/brand/logo-laranja-branco.png" alt="PremieRpet — Tempo de nutrir. De verdade." style={{ height: 46, width: "auto", display: "block" }} />
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            {lastUpdated && (<div style={{ fontSize: 12, color: COLORS.taupe, textAlign: "right", lineHeight: 1.35, marginRight: 4 }}>Última atualização<br /><span style={{ color: "#EBEBE3", fontWeight: 500 }}>{lastUpdated}</span></div>)}
-            {summary && (
-              <button onClick={() => downloadStaticReport(summary)} title="Gera um arquivo HTML autônomo para enviar por e-mail" style={headerBtn}>
-                <Download size={15} /> Relatório HTML
+            {lastUpdated && (<div className="last-upd" style={{ fontSize: 12, color: COLORS.taupe, textAlign: "right", lineHeight: 1.35, marginRight: 4 }}>Última atualização<br /><span style={{ color: "#EBEBE3", fontWeight: 500 }}>{lastUpdated}</span></div>)}
+            {summary?.base && (
+              <button onClick={handleExportPlanilha} disabled={exporting} title="Baixa a planilha Status Atual (uma linha por NF), montada a partir dos relatórios enviados" aria-label="Baixar planilha" style={{ ...headerBtn, cursor: exporting ? "default" : "pointer" }}>
+                {exporting ? <Loader2 size={15} className="spin" /> : <FileSpreadsheet size={15} />} <span className="hide-sm">{exporting ? "Gerando planilha..." : "Baixar planilha"}</span>
               </button>
             )}
-            <button onClick={loadStored} disabled={processing || loading} title="Busca novamente os dados salvos, sem fazer upload" style={headerBtn}>
-              <RefreshCw size={15} /> Recarregar
+            {summary && (
+              <button onClick={() => downloadStaticReport(summary)} title="Gera um arquivo HTML autônomo para enviar por e-mail" aria-label="Relatório HTML" style={headerBtn}>
+                <Download size={15} /> <span className="hide-sm">Relatório HTML</span>
+              </button>
+            )}
+            <button onClick={loadStored} disabled={processing || loading} title="Busca novamente os dados salvos, sem fazer upload" aria-label="Recarregar" style={headerBtn}>
+              <RefreshCw size={15} /> <span className="hide-sm">Recarregar</span>
             </button>
             <button onClick={() => setPanelOpen(true)} disabled={processing} style={{
               display: "flex", alignItems: "center", gap: 8, background: COLORS.orange, color: "#fff", border: "none", borderRadius: 999,
@@ -1386,29 +1404,47 @@ export default function LogisticsDashboardGerencial() {
         </div>
       </header>
 
-      <section style={{ background: `linear-gradient(110deg, ${COLORS.orangeDark} 0%, #51240D 62%, ${COLORS.black} 100%)`, color: "#fff", position: "relative", overflow: "hidden" }}>
-        <div aria-hidden="true" className="brand-pattern" style={{ position: "absolute", right: 28, top: "50%", transform: "translateY(-50%)", display: "grid", gridTemplateColumns: "repeat(4, 34px)", gap: 9 }}>
-          <div style={{ width: 34, height: 34, borderRadius: "50%", background: COLORS.orange }} />
-          <div style={{ width: 34, height: 34, background: COLORS.sandSoft }} />
-          <div style={{ width: 34, height: 34, borderRadius: "34px 0 34px 0", background: COLORS.taupe }} />
-          <div style={{ width: 34, height: 34, borderRadius: "50%", border: `2px solid ${COLORS.sandSoft}`, boxSizing: "border-box" }} />
-          <div style={{ width: 34, height: 34, borderRadius: "0 34px 0 34px", background: COLORS.sandSoft }} />
-          <div style={{ width: 34, height: 34, borderRadius: "50%", background: COLORS.cafe }} />
-          <div style={{ width: 34, height: 34, background: COLORS.orange }} />
-          <div style={{ width: 34, height: 34, borderRadius: "50% 50% 0 0", background: "#EBEBE3" }} />
-        </div>
-        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "28px 28px 26px", position: "relative" }}>
-          <div style={{ fontSize: 11.5, letterSpacing: "0.14em", color: "#F5C9A4", fontWeight: 700 }}>CD BARUERI · LOGÍSTICA · VISÃO INTERNA</div>
-          <h1 style={{ margin: "8px 0 6px", fontFamily: FONT_TITLE, fontWeight: 700, fontSize: 32, letterSpacing: "-0.02em", lineHeight: 1.1 }}>Baixas &amp; Entregas</h1>
-          <div style={{ fontSize: 14, color: "#EBEBE3" }}>
+      <section style={{
+        position: "relative", overflow: "hidden", color: "#fff",
+        background: `linear-gradient(100deg, ${COLORS.orange} 0%, ${COLORS.orangeDark} 24%, #51240D 50%, ${COLORS.black} 80%)`,
+      }}>
+        <img src="/brand/hero-cao.webp" alt="" aria-hidden="true" className="hero-photo" style={{
+          position: "absolute", right: 0, top: 0, height: "100%", width: "min(48%, 680px)", objectFit: "cover", objectPosition: "center 40%",
+          WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 38%)", maskImage: "linear-gradient(to right, transparent 0%, #000 38%)",
+        }} />
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "44px 28px 40px", minHeight: 300, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "center", position: "relative" }}>
+          <div style={{ fontSize: 11.5, letterSpacing: "0.16em", color: "#FFE1C7", fontWeight: 700 }}>CD BARUERI · LOGÍSTICA · VISÃO INTERNA</div>
+          <h1 style={{ margin: "10px 0 8px", fontFamily: FONT_TITLE, fontWeight: 700, fontSize: "clamp(30px, 3.4vw, 42px)", letterSpacing: "-0.025em", lineHeight: 1.05 }}>Baixas &amp; Entregas</h1>
+          <div style={{ fontSize: 14.5, color: "#F3E9E0", maxWidth: 560 }}>
             {summary
               ? `${fmtInt(summary.total)} notas fiscais · ${summary.carriers.length} transportadoras${summary.monthsAsc?.length ? ` · rotas de ${summary.monthsAsc[0]} a ${summary.monthsAsc[summary.monthsAsc.length - 1]}` : ""}`
-              : "Aguardando dados"}
+              : "Envie os relatórios para começar"}
           </div>
+          {summary?.overall && (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
+              {[
+                { label: "entregues", value: fmtPct(summary.overall.total ? (summary.overall.entregue / summary.overall.total) * 100 : 0) },
+                { label: "pendentes", value: fmtInt(summary.overall.pendente) },
+                { label: "reentregas", value: fmtInt(summary.overall.reentrega) },
+              ].map((c) => (
+                <div key={c.label} style={{ display: "flex", alignItems: "baseline", gap: 7, background: "rgba(1,1,1,0.28)", border: "1px solid rgba(255,255,255,0.18)", backdropFilter: "blur(6px)", borderRadius: 999, padding: "8px 16px" }}>
+                  <span style={{ fontFamily: FONT_TITLE, fontWeight: 700, fontSize: 18 }}>{c.value}</span>
+                  <span style={{ fontSize: 12.5, color: "#F3E9E0" }}>{c.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       <main style={{ maxWidth: 1440, margin: "0 auto", padding: "20px 28px 40px" }}>
+      {exportMsg && (
+        <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14, padding: "10px 16px", borderRadius: 12, fontSize: 13,
+          background: exportMsg.ok ? "#E8F3EC" : "#FDECEC", color: exportMsg.ok ? COLORS.green : COLORS.red }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>{exportMsg.ok ? <FileSpreadsheet size={15} /> : <AlertTriangle size={15} />} {exportMsg.text}</span>
+          <button onClick={() => setExportMsg(null)} aria-label="Fechar aviso" style={{ background: "transparent", border: "none", color: "inherit", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>×</button>
+        </div>
+      )}
       <div style={{
         display: "flex", alignItems: "center", gap: 8, color: COLORS.textFaint,
         fontSize: 12, marginBottom: 16,
@@ -1422,16 +1458,19 @@ export default function LogisticsDashboardGerencial() {
       {loading && (<div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 80, color: COLORS.textFaint, gap: 10 }}><Loader2 size={18} className="spin" /> Carregando painel...</div>)}
 
       {!loading && !summary && (
-        <div style={{ border: `1.5px dashed ${COLORS.borderLight}`, borderRadius: 12, padding: "60px 24px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, color: COLORS.textDim }}>
-          <Info size={26} color={COLORS.orange} />
-          <div style={{ fontSize: 15, fontWeight: 600, color: COLORS.text }}>Nenhum dado carregado ainda</div>
-          <div style={{ fontSize: 13, textAlign: "center", maxWidth: 440, color: COLORS.textFaint }}>
-            Envie os relatórios de baixas (Baixas MM.AA.xlsx) e o relatório de veículos. Isso alimenta
-            este painel gerencial e também o painel do parceiro automaticamente.
+        <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 20, overflow: "hidden", display: "flex", flexWrap: "wrap", alignItems: "stretch", maxWidth: 980, margin: "12px auto" }}>
+          <div style={{ flex: "1 1 340px", padding: "44px 40px", display: "flex", flexDirection: "column", gap: 14, justifyContent: "center" }}>
+            <div style={{ fontSize: 11.5, letterSpacing: "0.14em", color: COLORS.orange, fontWeight: 700 }}>PRIMEIROS PASSOS</div>
+            <h2 style={{ margin: 0, fontFamily: FONT_TITLE, fontSize: 28, lineHeight: 1.15, letterSpacing: "-0.02em", color: COLORS.text }}>Nenhum dado carregado ainda</h2>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: COLORS.textDim, maxWidth: 420 }}>
+              Envie os relatórios de baixas (Baixas MM.AA.xlsx) e o relatório de veículos. Isso alimenta
+              este painel gerencial e também o portal dos parceiros automaticamente.
+            </p>
+            <button onClick={() => setPanelOpen(true)} style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 8, background: COLORS.orange, color: "#fff", border: "none", borderRadius: 999, height: 46, padding: "0 22px", fontSize: 14, fontWeight: 700, fontFamily: FONT_TITLE, cursor: "pointer", marginTop: 6 }}>
+              <Upload size={16} /> Enviar relatórios
+            </button>
           </div>
-          <button onClick={() => setPanelOpen(true)} style={{ display: "flex", alignItems: "center", gap: 7, background: COLORS.orange, color: "#fff", border: "none", borderRadius: 999, padding: "11px 20px", fontSize: 13, fontWeight: 700, fontFamily: FONT_TITLE, cursor: "pointer" }}>
-            <Upload size={15} /> Enviar relatórios
-          </button>
+          <div style={{ flex: "1 1 300px", minHeight: 280, background: "#FDFDFD url(/brand/vazio-buldogue.webp) center bottom / contain no-repeat" }} role="img" aria-label="Buldogue francês espiando por cima de uma mesa" />
         </div>
       )}
 
@@ -1447,16 +1486,19 @@ export default function LogisticsDashboardGerencial() {
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: COLORS.textFaint, justifyContent: "center", paddingTop: 20 }}>
             <ChevronRight size={12} /> Uso interno — inclui comparativo entre transportadoras. Não recomendado para compartilhamento externo.
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 18, paddingTop: 14, borderTop: `1px solid ${COLORS.borderLight}` }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-              <img src={LOGO_DATA_URI} alt="PremieRpet" style={{ height: 18, width: "auto" }} />
-              <div style={{ fontSize: 8, letterSpacing: "0.18em", color: COLORS.textFaint }}>TEMPO DE NUTRIR DE VERDADE.</div>
-            </div>
-          </div>
         </>
       )}
 
       </main>
+      <footer style={{ background: COLORS.black, color: COLORS.taupe, position: "relative" }}>
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "22px 28px 26px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+            <div style={{ color: "#EBEBE3", fontWeight: 500 }}>Painel de Baixas &amp; Entregas · CD Barueri</div>
+            <div>Dados compartilhados entre o painel gerencial e o portal dos parceiros.</div>
+          </div>
+          <img src="/brand/logo-branco-laranja.png" alt="PremieRpet — Tempo de nutrir. De verdade." style={{ height: 40, width: "auto" }} />
+        </div>
+      </footer>
 
       <UpdatePanel
         open={panelOpen}
@@ -1469,7 +1511,8 @@ export default function LogisticsDashboardGerencial() {
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .spin { animation: spin 1s linear infinite; }
-        @media (max-width: 760px) { .brand-pattern { display: none !important; } }
+        @media (max-width: 760px) { .hero-photo { opacity: 0.35; width: 70% !important; } }
+        @media (max-width: 640px) { .hide-sm { display: none; } .last-upd { display: none !important; } }
       `}</style>
     </div>
   );

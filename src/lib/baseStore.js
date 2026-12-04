@@ -11,6 +11,7 @@
 /*     calcula SLA/prazo/mês e regrava o resumo que o painel lê.        */
 /* ------------------------------------------------------------------ */
 import * as XLSX from "xlsx";
+import { buildXlsx } from "./xlsxWriter";
 import { storage } from "./storage";
 
 export const KEYS = {
@@ -126,7 +127,15 @@ const REPORT_COLS = {
   valor: "valorvenda",
   peso: "peso",
 };
-// Ordem dos campos de cada nota guardada: [nf, rota, dataRota, dataEntrega, situação(índice), placa, cliente, valor, peso]
+// Colunas extras (opcionais) usadas só na planilha Status Atual baixada pelo site.
+const EXTRA_COLS = {
+  pedido: ["pedido"],
+  entregador: ["nomedoentregador"],
+  dataDevolucao: ["datadevolucao"],
+  motivo: ["descricaomotivo", "motivodevolucao"],
+};
+// Ordem dos campos de cada nota guardada:
+// [nf, rota, dataRota, dataEntrega, situação(índice), placa, cliente, valor, peso, pedido, entregador, dataDevolução, motivo]
 
 function findHeaderRow(aoa, required) {
   for (let i = 0; i < Math.min(aoa.length, 10); i++) {
@@ -155,6 +164,11 @@ export async function parseReportFile(file) {
     if (!hdr) continue;
     const idx = {};
     for (const [field, key] of Object.entries(REPORT_COLS)) idx[field] = hdr.keys.indexOf(key);
+    for (const [field, keys] of Object.entries(EXTRA_COLS)) {
+      idx[field] = -1;
+      for (const k of keys) { const i = hdr.keys.indexOf(k); if (i >= 0) { idx[field] = i; break; } }
+    }
+    const txt = (i, r) => (i >= 0 && r[i] !== null && r[i] !== undefined ? String(r[i]).trim() || null : null);
 
     const sits = [];
     const sitIndex = new Map();
@@ -182,6 +196,10 @@ export async function parseReportFile(file) {
         idx.cliente >= 0 ? (r[idx.cliente] ?? "").toString().trim() : "",
         idx.valor >= 0 ? num(r[idx.valor]) : 0,
         idx.peso >= 0 ? num(r[idx.peso]) : 0,
+        cleanNf(r[idx.pedido] ?? null),
+        txt(idx.entregador, r),
+        idx.dataDevolucao >= 0 ? toNaiveMin(r[idx.dataDevolucao]) : null,
+        txt(idx.motivo, r),
       ]);
     }
     if (!rows.length) throw new Error(`"${file.name}": a aba ${sheetName} não tem notas.`);
@@ -309,6 +327,7 @@ export function deriveRows(map, veh, nowMin = nowNaiveMin()) {
   const out = [];
   for (const { r, sit, file } of map.values()) {
     const [nf, rota, rotaMin, entMin, , placa, cliente, valor, peso] = r;
+    const [pedido = null, entregador = null, devMin = null, motivo = null] = r.slice(9);
     const diasAte = entMin !== null && rotaMin !== null ? Math.trunc((entMin - rotaMin) / 1440) : null;
     const diasAberto = entMin !== null ? 0 : rotaMin !== null ? Math.trunc((nowMin - rotaMin) / 1440) : 0;
     const base = diasAte === null ? diasAberto : diasAte;
@@ -333,6 +352,10 @@ export function deriveRows(map, veh, nowMin = nowNaiveMin()) {
       "SLA": sla,
       "Prazo de Entrega": prazo,
       "Nome da Origem": file,
+      "Pedido": pedido,
+      "Nome do Entregador": entregador,
+      "Data Devolução": naiveToLocalDate(devMin),
+      "Descrição Motivo": motivo,
     });
   }
   return out;
@@ -473,19 +496,65 @@ export async function recalcAll({ buildSummary, onStatus }) {
   return { summary: await buildAndSaveSummary({ map: combine(datas), veh, meta, buildSummary, onStatus }) };
 }
 
-/** Baixa a base consolidada em Excel (equivalente à aba Status Atual). */
-export async function exportBase({ onStatus }) {
-  const { veh, datas } = await loadEverything(onStatus);
+/* ------------------- planilha "Status Atual" (download) ------------------- */
+// Versão enxuta da aba Status Atual da antiga Controle_de_Baixas: uma linha por NF.
+const STATUS_ATUAL_COLS = [
+  { h: "Nota Fiscal", w: 11, get: (r) => r["Nota Fiscal"] },
+  { h: "Pedido", w: 10, get: (r) => r["Pedido"] },
+  { h: "Data Rota", w: 11, style: "date", date: true, get: (r) => r["Data Rota"] },
+  { h: "Mês da Rota", w: 10, get: (r) => r["Mês da Rota"] },
+  { h: "Rota", w: 9, get: (r) => r["Rota"] },
+  { h: "Placa", w: 9, get: (r) => r["Placa"] },
+  { h: "Transportadora", w: 30, get: (r) => r["Transportadora"] || "Não informado" },
+  { h: "Motorista", w: 28, get: (r) => r["Motorista"] || r["Nome do Entregador"] },
+  { h: "Nome do Cliente", w: 40, get: (r) => r["Nome do Cliente"] },
+  { h: "Peso (kg)", w: 10, style: "decimal", get: (r) => r["Peso"] },
+  { h: "Valor Venda", w: 12, style: "money", get: (r) => r["Valor Venda"] },
+  { h: "Situação da entrega", w: 20, get: (r) => r["Situação da entrega"] },
+  { h: "Data Entrega Realizada", w: 17, style: "datetime", date: true, get: (r) => r["Data Entrega Realizada"] },
+  { h: "Data Devolução", w: 16, style: "datetime", date: true, get: (r) => r["Data Devolução"] },
+  { h: "Motivo da Devolução", w: 30, get: (r) => r["Descrição Motivo"] },
+  { h: "Dias até a entrega", w: 9, get: (r) => r["Dias até a entrega"] },
+  { h: "Dias em Aberto", w: 9, get: (r) => r["Dias em Aberto"] },
+  { h: "SLA", w: 13, get: (r) => r["SLA"] },
+  { h: "Prazo de Entrega", w: 17, get: (r) => r["Prazo de Entrega"] },
+  { h: "Relatório de origem", w: 18, get: (r) => r["Nome da Origem"] },
+];
+
+// Data local → número de série do Excel (sem conversão de fuso).
+function excelSerial(d) {
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) / 86400000 + 25569;
+}
+
+/** Baixa a planilha "Status Atual" (uma linha por NF), montada a partir da base do site. */
+export async function exportStatusAtual({ onStatus } = {}) {
+  const { meta, veh, datas } = await loadEverything(onStatus);
+  if (!meta.files.length) throw new Error("A base ainda não tem relatórios.");
   onStatus?.("Montando planilha...");
   const rows = deriveRows(combine(datas), veh);
-  const ws = XLSX.utils.json_to_sheet(rows, { cellDates: true });
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Status Atual");
-  if (veh) {
-    const vws = XLSX.utils.aoa_to_sheet([["Placa", "Transportadora", "Motorista", "Tipo Veículo"], ...veh.rows]);
-    XLSX.utils.book_append_sheet(wb, vws, "Veiculos");
-  }
+  // mais recentes primeiro, como o painel
+  rows.sort((a, b) => (b["Data Rota"]?.getTime() ?? 0) - (a["Data Rota"]?.getTime() ?? 0) || String(b["Nota Fiscal"]).localeCompare(String(a["Nota Fiscal"]), "pt-BR", { numeric: true }));
+
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  XLSX.writeFile(wb, `Base_Baixas_${stamp}.xlsx`);
+  const fileName = `Status_Atual_Baixas_${stamp}.xlsx`;
+  onStatus?.("Gerando arquivo...");
+  await new Promise((r) => setTimeout(r, 30)); // deixa a tela mostrar o aviso antes do trabalho pesado
+  const data = rows.map((r) => STATUS_ATUAL_COLS.map((c) => {
+    const v = c.get(r);
+    if (c.date) return v instanceof Date ? excelSerial(v) : null;
+    return v;
+  }));
+  const zipped = buildXlsx({
+    sheetName: "Status Atual",
+    columns: STATUS_ATUAL_COLS.map((c) => ({ header: c.h, width: c.w, style: c.style })),
+    rows: data,
+  });
+  const blob = new Blob([zipped], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return { fileName, rows: rows.length };
 }

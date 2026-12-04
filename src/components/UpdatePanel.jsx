@@ -4,7 +4,7 @@ import {
   RefreshCw, Download, Info, Database,
 } from "lucide-react";
 import {
-  addReports, updateVehicles, removeReport, recalcAll, exportBase, loadFilesMeta, loadVehicles,
+  addReports, updateVehicles, removeReport, recalcAll, exportStatusAtual, loadFilesMeta, loadVehicles,
 } from "../lib/baseStore";
 
 const C = {
@@ -144,7 +144,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
   };
 
   const onRecalc = () => run(() => recalcAll(ctx), () => ({ title: "Painel recalculado", lines: ["Dias em aberto e SLA das pendências atualizados para hoje."] }));
-  const onExport = () => run(async () => { await exportBase(ctx); return {}; }, () => ({ title: "Base baixada", lines: ["Arquivo Base_Baixas_AAAA-MM-DD.xlsx salvo nos seus downloads."] }));
+  const onExport = () => run(() => exportStatusAtual(ctx), (out) => ({ title: "Planilha baixada", lines: [`${out.fileName} · ${fmtInt(out.rows)} notas · salva nos seus downloads.`] }));
 
   const empty = filesMeta && filesMeta.length === 0;
   const semTransp = summary?.base?.semTransportadora || [];
@@ -272,8 +272,8 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
               <button onClick={onRecalc} disabled={busy || empty} title="Recalcula dias em aberto e SLA para a data de hoje, sem enviar arquivo" style={btn(busy || empty)}>
                 <RefreshCw size={14} /> Recalcular painel
               </button>
-              <button onClick={onExport} disabled={busy || empty} title="Baixa a base consolidada (equivalente à aba Status Atual)" style={btn(busy || empty)}>
-                <Download size={14} /> Baixar base consolidada (.xlsx)
+              <button onClick={onExport} disabled={busy || empty} title="Baixa a planilha Status Atual (uma linha por NF)" style={btn(busy || empty)}>
+                <Download size={14} /> Baixar planilha Status Atual
               </button>
             </div>
           </div>

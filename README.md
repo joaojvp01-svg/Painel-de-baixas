@@ -78,7 +78,9 @@ SLA, Prazo de Entrega e transportadora pela placa.
 - **Primeira vez:** envie todos os relatórios mensais da pasta de uma vez, depois o de veículos.
 - **Dia a dia:** envie só o relatório do mês que foi atualizado.
 - **Recalcular painel:** atualiza os dias em aberto para a data de hoje sem enviar arquivo.
-- **Baixar base consolidada (.xlsx):** gera o equivalente à aba "Status Atual" + "Veiculos".
+- **Baixar planilha** (topo do painel e tela de atualização): gera `Status_Atual_Baixas_AAAA-MM-DD.xlsx`,
+  versão enxuta da antiga aba "Status Atual" — uma linha por NF, 20 colunas, cabeçalho congelado e filtro.
+  Pedido, entregador, data e motivo de devolução aparecem para relatórios enviados a partir desta versão.
 - A lixeira ao lado de cada relatório remove aquele arquivo da base (dá para reenviar depois).
 
 Os relatórios ficam guardados compactados no Upstash (~300 KB por mês), em chaves

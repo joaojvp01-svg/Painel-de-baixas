@@ -291,10 +291,7 @@ export default function PartnerDashboard() {
     <div style={{ minHeight: "100vh", background: COLORS.bg, color: COLORS.text, fontFamily: FONT_BODY }}>
       <header style={{ background: COLORS.black, color: "#fff" }}>
         <div style={{ maxWidth: 1080, margin: "0 auto", padding: "16px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            <img src={LOGO_DATA_URI} alt="PremieRpet" style={{ height: 28, width: "auto", objectFit: "contain", alignSelf: "flex-start" }} />
-            <div style={{ fontSize: 9, letterSpacing: "0.18em", color: COLORS.borderLight }}>TEMPO DE NUTRIR DE VERDADE.</div>
-          </div>
+          <img src="/brand/logo-laranja-branco.png" alt="PremieRpet — Tempo de nutrir. De verdade." style={{ height: 42, width: "auto", display: "block" }} />
           {lastUpdated && (
             <div style={{ fontSize: 12.5, color: "#EBEBE3", display: "flex", alignItems: "center", gap: 7, border: "1px solid #5E5853", borderRadius: 999, padding: "8px 14px" }}>
               <ShieldCheck size={14} color={COLORS.sandSoft} /> Dados atualizados em {lastUpdated}
@@ -302,11 +299,19 @@ export default function PartnerDashboard() {
           )}
         </div>
       </header>
-      <section style={{ background: `linear-gradient(110deg, ${COLORS.orangeDark} 0%, #51240D 62%, ${COLORS.black} 100%)`, color: "#fff" }}>
-        <div style={{ maxWidth: 1080, margin: "0 auto", padding: "26px 24px 24px" }}>
-          <div style={{ fontSize: 11.5, letterSpacing: "0.14em", color: "#F5C9A4", fontWeight: 700 }}>PORTAL DO PARCEIRO TRANSPORTADOR</div>
-          <h1 style={{ margin: "8px 0 4px", fontFamily: FONT_TITLE, fontWeight: 700, fontSize: 28, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{carrierName || "Painel de Pendências"}</h1>
-          <div style={{ fontSize: 14, color: "#EBEBE3" }}>Painel de pendências de baixa · PremieRpet CD Barueri</div>
+      <section style={{ position: "relative", overflow: "hidden", background: "#CAC1B8", color: COLORS.text }}>
+        <img src="/brand/parceiro-cao.webp" alt="" aria-hidden="true" className="partner-photo" style={{
+          position: "absolute", right: 0, top: 0, height: "100%", width: "min(56%, 640px)", objectFit: "cover", objectPosition: "right 30%",
+          WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 30%)", maskImage: "linear-gradient(to right, transparent 0%, #000 30%)",
+        }} />
+        <div style={{ maxWidth: 1080, margin: "0 auto", padding: "40px 24px 38px", position: "relative" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 11.5, letterSpacing: "0.14em", color: "#fff", background: COLORS.black, fontWeight: 700, padding: "6px 12px", borderRadius: 999 }}>
+            <TruckIcon size={13} color={COLORS.orangeBright} /> PORTAL DO PARCEIRO TRANSPORTADOR
+          </div>
+          <h1 style={{ margin: "14px 0 6px", fontFamily: FONT_TITLE, fontWeight: 700, fontSize: "clamp(26px, 3.2vw, 36px)", letterSpacing: "-0.025em", lineHeight: 1.1, maxWidth: 560, color: COLORS.black }}>
+            {carrierName ? <>Olá, <span style={{ color: COLORS.orangeDark }}>{carrierName}</span></> : "Painel de Pendências"}
+          </h1>
+          <div style={{ fontSize: 14.5, color: "#3D3935", maxWidth: 480, lineHeight: 1.5 }}>Aqui estão as notas que ainda precisam de baixa. Regularizar rápido mantém o nível de serviço em dia para todo mundo.</div>
         </div>
       </section>
       <div style={{ maxWidth: 1080, margin: "0 auto", padding: "22px 24px 40px" }}>
@@ -369,8 +374,18 @@ export default function PartnerDashboard() {
         <style>{`
           @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
           .spin { animation: spin 1s linear infinite; }
+          @media (max-width: 700px) { .partner-photo { opacity: 0.3; width: 80% !important; } }
         `}</style>
       </div>
+      <footer style={{ background: COLORS.black, color: COLORS.taupe }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto", padding: "22px 24px 26px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+            <div style={{ color: "#EBEBE3", fontWeight: 500 }}>PremieRpet · CD Barueri</div>
+            <div>Dúvidas sobre alguma nota? Fale com o time de indenizações.</div>
+          </div>
+          <img src="/brand/logo-branco-laranja.png" alt="PremieRpet — Tempo de nutrir. De verdade." style={{ height: 38, width: "auto" }} />
+        </div>
+      </footer>
     </div>
   );
 }
