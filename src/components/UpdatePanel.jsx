@@ -121,6 +121,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
       title: "Painel atualizado",
       lines: [
         ...stats.arquivos.map((a) => `${a.name}: ${fmtInt(a.rows)} notas lidas${a.substituiu ? " (substituiu a versão anterior)" : " (novo na base)"}`),
+        ...(stats.removidos?.length ? [`Versões antigas removidas da base: ${stats.removidos.join(", ")}`] : []),
         `${fmtInt(stats.novas)} notas novas · ${fmtInt(stats.alteradas)} com situação ou entrega alterada · ${fmtInt(stats.totalNotas)} notas no total`,
       ],
     })
@@ -266,7 +267,7 @@ export default function UpdatePanel({ open, onClose, summary, onUpdated, buildSu
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", paddingTop: 2 }}>
             <div style={{ fontSize: 11.5, color: C.textFaint }}>
-              Regra igual à planilha: uma linha por NF; se houver linha com entrega realizada, vale ela.
+              Uma linha por NF: se houver linha com entrega realizada, vale ela; senão, vale a rota mais recente e, no empate, o relatório enviado por último.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={onRecalc} disabled={busy || empty} title="Recalcula dias em aberto e SLA para a data de hoje, sem enviar arquivo" style={btn(busy || empty)}>

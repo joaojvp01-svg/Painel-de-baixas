@@ -292,23 +292,46 @@ async function saveFileData(parsed, previous) {
 /* --------------------- junção (lógica do Power Query) --------------------- */
 // Uma linha por NF. Se alguma linha da NF tem "Data Entrega Realizada", vale ela
 // (regra do "Histórico Tratado"). Entre linhas do mesmo tipo, vale a de Data Rota
-// mais recente; empate fica com a primeira (ordem alfabética dos arquivos).
+// mais recente. Empate de Data Rota entre relatórios diferentes: vale o relatório
+// enviado por último (é o retrato mais atual da nota). Dentro do mesmo relatório,
+// fica a primeira linha.
 export function combine(fileDatas) {
   const map = new Map();
-  const sorted = [...fileDatas].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
-  for (const f of sorted) {
+  const sorted = [...fileDatas].sort((a, b) =>
+    (a.uploadedAt || "\uffff").localeCompare(b.uploadedAt || "\uffff") ||
+    a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  sorted.forEach((f, fi) => {
     for (const r of f.rows) {
       const key = String(r[0]);
-      const rec = { r, sit: f.sits[r[4]] ?? "Não informado", file: f.name };
+      const rec = { r, sit: f.sits[r[4]] ?? "Não informado", file: f.name, fi };
       const prev = map.get(key);
       if (!prev) { map.set(key, rec); continue; }
       const pd = prev.r[3] !== null, nd = r[3] !== null;
       if (pd && !nd) continue;
       if (!pd && nd) { map.set(key, rec); continue; }
-      if ((r[2] ?? -Infinity) > (prev.r[2] ?? -Infinity)) map.set(key, rec);
+      const pr = prev.r[2] ?? -Infinity, nr = r[2] ?? -Infinity;
+      if (nr > pr || (nr === pr && fi !== prev.fi)) map.set(key, rec);
+    }
+  });
+  return map;
+}
+
+// Relatórios já na base que parecem outra versão do mesmo período de um relatório
+// novo (nome diferente, mas a maioria das notas em comum).
+function findOtherVersions(parsed, datas) {
+  const parsedIds = new Set(parsed.map((p) => p.id));
+  const found = new Map();
+  for (const p of parsed) {
+    const nfs = new Set(p.rows.map((r) => String(r[0])));
+    for (const d of datas) {
+      if (parsedIds.has(d.id) || found.has(d.id)) continue;
+      let common = 0;
+      for (const r of d.rows) if (nfs.has(String(r[0]))) common++;
+      const base = Math.min(nfs.size, d.rows.length) || 1;
+      if (common / base >= 0.5) found.set(d.id, { id: d.id, name: d.name, parts: d.parts, novo: p.name });
     }
   }
-  return map;
+  return [...found.values()];
 }
 
 function vehicleMaps(veh) {
@@ -428,7 +451,22 @@ export async function addReports(files, { buildSummary, onStatus, confirm, curre
   const { meta, veh, datas } = await loadEverything(onStatus);
   const oldMap = combine(datas);
 
-  const byId = new Map(datas.map((d) => [d.id, d]));
+  // Outras versões do mesmo período com outro nome (ex.: HistoricoNf (3).xlsx e Baixas 12.26.xlsx)
+  const others = findOtherVersions(parsed, datas);
+  let removed = [];
+  if (others.length && confirm) {
+    const list = others.map((o) => `• ${o.name}`).join("\n");
+    const ok = await confirm(
+      `Estes relatórios já na base parecem ser versões antigas do mesmo período de ${[...new Set(others.map((o) => o.novo))].join(", ")}:\n\n${list}\n\n` +
+      `Substituir ${others.length > 1 ? "essas versões" : "essa versão"} ${parsed.length > 1 ? "pelos arquivos novos" : "pelo arquivo novo"}? (Recomendado — versões antigas podem manter notas como pendentes depois da baixa.)`
+    );
+    if (ok) removed = others;
+  }
+  const removedIds = new Set(removed.map((o) => o.id));
+
+  const stamp = Date.now();
+  parsed.forEach((p, i) => { p.uploadedAt = new Date(stamp + i).toISOString(); });
+  const byId = new Map(datas.filter((d) => !removedIds.has(d.id)).map((d) => [d.id, d]));
   for (const p of parsed) byId.set(p.id, { ...p });
   const newMap = combine([...byId.values()]);
 
@@ -441,16 +479,20 @@ export async function addReports(files, { buildSummary, onStatus, confirm, curre
   }
 
   const prevById = new Map(meta.files.map((f) => [f.id, f]));
-  const newFilesMeta = new Map(meta.files.map((f) => [f.id, f]));
+  const newFilesMeta = new Map(meta.files.filter((f) => !removedIds.has(f.id)).map((f) => [f.id, f]));
   for (const p of parsed) {
     onStatus?.(`Salvando ${p.name} (${p.rows.length.toLocaleString("pt-BR")} notas)...`);
-    newFilesMeta.set(p.id, await saveFileData(p, prevById.get(p.id)));
+    newFilesMeta.set(p.id, { ...(await saveFileData(p, prevById.get(p.id))), uploadedAt: p.uploadedAt });
   }
   const newMeta = {
     files: [...newFilesMeta.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true })),
     updatedAt: new Date().toISOString(),
   };
   await mustSet(KEYS.files, JSON.stringify(newMeta));
+  for (const o of removed) {
+    onStatus?.(`Removendo versão antiga ${o.name}...`);
+    for (let pt = 0; pt < o.parts; pt++) await storage.del(KEYS.filePart(o.id, pt));
+  }
 
   const summary = await buildAndSaveSummary({ map: newMap, veh, meta: newMeta, buildSummary, onStatus });
   const diff = diffMaps(oldMap, newMap);
@@ -458,6 +500,7 @@ export async function addReports(files, { buildSummary, onStatus, confirm, curre
     summary,
     stats: {
       arquivos: parsed.map((p) => ({ name: p.name, rows: p.rows.length, substituiu: prevById.has(p.id) })),
+      removidos: removed.map((o) => o.name),
       ...diff,
       totalNotas: newMap.size,
     },
